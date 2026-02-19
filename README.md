@@ -1,0 +1,59 @@
+# Cafe POS System ☕️
+
+A real-world Point of Sale (POS) system built for cafés to manage tables, orders, billing, and menu items efficiently.
+
+
+---
+
+## Features
+
+### 👨‍🍳 Waiter
+- View tables by floor
+- Take orders for available or occupied tables
+- Add items to existing active orders
+- Prevent ordering when billing is in progress
+
+### 💵 Cashier
+- View all tables and active orders in real time
+- Checkout orders with manual cash payment
+- Generate and share bill via WhatsApp
+- Automatically free table after payment
+
+### 📋 Menu Management (Admin)
+- Add, edit, delete menu items
+- Toggle item availability
+- Categorize menu items (Coffee, Food, Dessert, etc.)
+
+---
+
+## Tech Stack
+
+- **Frontend:** React + Vite
+- **Backend / DB:** Firebase Firestore
+- **Auth:** Firebase Authentication
+- **UI:** Tailwind CSS
+- **Real-time Updates:** Firestore `onSnapshot`
+
+---
+
+## Business Logic Highlights
+
+- One active order per table (pending / preparing)
+- Orders are merged instead of duplicated
+- Tables move through states: `available → occupied → available`
+- WhatsApp bill sharing after successful checkout
+
+---
+
+## Project Type
+
+- Freelance / Real-world café POS system
+- Built collaboratively using GitHub PR workflow
+
+---
+
+## Setup
+
+```bash
+npm install
+npm run dev
