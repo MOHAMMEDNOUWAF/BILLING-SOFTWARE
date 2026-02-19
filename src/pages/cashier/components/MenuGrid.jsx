@@ -134,7 +134,8 @@ export default function MenuGrid({
   key={item.id}
   onClick={() => onAdd(item)}
   className={`relative
-    w-28 h-24 rounded-2xl border
+    w-28 h-24
+     rounded-2xl border
     flex flex-col items-center justify-center
     text-center
     transition-all duration-150
