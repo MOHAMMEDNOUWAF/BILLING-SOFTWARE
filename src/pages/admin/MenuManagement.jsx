@@ -1,0 +1,173 @@
+import { useState, useEffect, useMemo } from "react"; // Added useMemo
+import {
+  collection,
+  query,
+  onSnapshot,
+  doc,
+  deleteDoc,
+  updateDoc,
+} from "firebase/firestore";
+import { db } from "../../lib/firebase";
+import { Edit2, Trash2, PlusCircle, Utensils, Filter } from "lucide-react"; // Added Filter icon
+import AddMenuModal from "./AddMenuModal";
+import { confirmToast, showError, showSuccess } from "../../lib/toast";
+
+export default function MenuManagement() {
+  const [menuItems, setMenuItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editItem, setEditItem] = useState(null);
+  
+  // 1. New State for the filter
+  const [categoryFilter, setCategoryFilter] = useState("All");
+
+  useEffect(() => {
+    const q = query(collection(db, "menu"));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const items = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+      setMenuItems(items);
+      setLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // 2. Filter Logic: Only re-calculates when menuItems or categoryFilter changes
+  const filteredItems = useMemo(() => {
+    if (categoryFilter === "All") return menuItems;
+    return menuItems.filter((item) => item.category === categoryFilter);
+  }, [menuItems, categoryFilter]);
+
+  // Extract unique categories for the dropdown dynamically
+  const categories = ["All", ...new Set(menuItems.map((item) => item.category))];
+
+  const handleDelete = (id) => {
+    confirmToast("Delete this menu item?", async () => {
+      try {
+        await deleteDoc(doc(db, "menu", id));
+        showSuccess("Menu item deleted");
+      } catch (err) {
+        console.error(err);
+        showError("Failed to delete menu item");
+      }
+    });
+  };
+
+  const toggleAvailability = async (item) => {
+    await updateDoc(doc(db, "menu", item.id), {
+      isAvailable: !item.isAvailable,
+    });
+  };
+
+  return (
+    <section id="menu-management" className="w-full bg-white rounded-xl border border-brand-orange/20 p-6 scroll-mt-28">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+        <h3 className="text-xl font-bold flex items-center gap-2 text-gray-800">
+          <Utensils className="text-brand-orange" />
+          Menu Items
+        </h3>
+
+        <div className="flex items-center gap-3 w-full sm:w-auto">
+          {/* 3. Category Filter Dropdown */}
+          <div className="relative flex-1 sm:flex-none">
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="appearance-none bg-gray-50 border border-gray-300 text-gray-700 text-sm rounded-lg focus:ring-brand-orange focus:border-brand-orange block w-full p-2.5 pr-8 outline-none transition-all"
+            >
+              {categories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-400">
+              <Filter size={14} />
+            </div>
+          </div>
+
+          <button
+            onClick={() => {
+              setEditItem(null);
+              setIsModalOpen(true);
+            }}
+            className="bg-brand-orange hover:bg-brand-orangeDark text-white px-4 py-2.5 rounded-lg flex items-center gap-2 transition-colors whitespace-nowrap shadow-sm font-medium"
+          >
+            <PlusCircle size={18} />
+            Add Item
+          </button>
+        </div>
+      </div>
+
+      {loading ? (
+        <p className="text-gray-500">Loading menu...</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead className="bg-brand-orange/5">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Name</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Category</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Price</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Status</th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-600 uppercase tracking-wider">Actions</th>
+              </tr>
+            </thead>
+
+            <tbody className="bg-white divide-y divide-gray-200">
+              {/* 4. Map through filteredItems instead of menuItems */}
+              {filteredItems.map((item) => (
+                <tr key={item.id} className="hover:bg-brand-orange/5 transition-colors">
+                  <td className="px-6 py-4 whitespace-nowrap font-medium text-gray-900">{item.name}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-gray-500">
+                    <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                      item.category === "Coffee" ? "bg-amber-100 text-amber-800" : 
+                      item.category === "Food" ? "bg-green-100 text-green-800" : 
+                      "bg-blue-100 text-blue-800"
+                    }`}>
+                      {item.category}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-gray-500">₹{item.price}</td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <button
+                      onClick={() => toggleAvailability(item)}
+                      className={`text-xs px-2 py-1 rounded-full border transition-colors ${
+                        item.isAvailable ? "border-green-500 text-green-600 bg-green-50 hover:bg-green-100" : "border-red-500 text-red-600 bg-red-50 hover:bg-red-100"
+                      }`}
+                    >
+                      {item.isAvailable ? "Available" : "Unavailable"}
+                    </button>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                    <button onClick={() => { setEditItem(item); setIsModalOpen(true); }} className="text-brand-orange hover:text-brand-orangeDark mr-4">
+                      <Edit2 size={18} />
+                    </button>
+                    <button onClick={() => handleDelete(item.id)} className="text-red-600 hover:text-red-800">
+                      <Trash2 size={18} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+
+              {filteredItems.length === 0 && (
+                <tr>
+                  <td colSpan="5" className="px-6 py-10 text-center text-gray-500 bg-brand-orange/5">
+                    {categoryFilter === "All" ? "No items found." : `No items found in "${categoryFilter}".`}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {isModalOpen && (
+        <AddMenuModal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          editItem={editItem}
+        />
+      )}
+    </section>
+  );
+}
